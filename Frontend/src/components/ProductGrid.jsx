@@ -1,4 +1,4 @@
-import React, {useState, useEffect, use} from "react";
+import React, {useState, useEffect,} from "react";
 import { obtenerProductos, agregarAlCarrito, API_URL } from "../../services/api";
 import {useNavigate} from 'react-router-dom';
 
@@ -10,6 +10,7 @@ import {useNavigate} from 'react-router-dom';
  */
 
 function ProductGrid () {
+    const navigate = useNavigate();
     // Memoria interna para guardar la lista de productos.
     const [productos, setProductos] = useState([]);
     // Estado para evitar dobles clics
@@ -30,7 +31,7 @@ function ProductGrid () {
             window.dispatchEvent(new Event("carritoActualizado"));
             alert("Producto agregado al carrito");
         } catch (error) {
-            if (error.message.includes("No autenticado") || error.message.includes("inciar sesión")) {
+            if (error.message.includes("No autenticado") || error.message.includes("iniciar sesión")) {
                 navigate("/login", {
                     state: {mensajeExito: "Inicia sesión para agregar productos al carrito"}
                 });

@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y \
 RUN pip install --no-cache-dir poetry
 
 # 5. Copiar los archivos de configuracion dentro del contenedor de poetry
-COPY pyproject.toml poetry.lock ./
+COPY pyproject.toml poetry.lock* ./
 
 # 6. configurar Poetry para que no cree entornos virtuales internos e instale todo de golpe
 RUN poetry config virtualenvs.create false && poetry install --no-root --no-interaction
@@ -31,4 +31,6 @@ ENV FLASK_RUN_HOST=0.0.0.0
 ENV FLASK_RUN_PORT=8000
 
 # 8. Comando para arrancar el servidor de desarrollo
-CMD [ "flask", "run" ]
+CMD ["gunicorn", "-w", "2", "-b", "0.0.0.0:8000", "--access-logfile", "-", "--error-logfile", "-", "--reload", "app:app"]
+
+
