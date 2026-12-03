@@ -1,4 +1,4 @@
-from services.productos_service import obtener_producto_por_id
+from services.products_repository import obtener_producto_por_id
 from services.cart_repository import (
     buscar_item,
     insertar_en_carrito,

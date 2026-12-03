@@ -1,109 +1,115 @@
-# ==============================================================================
-# SERVICIO DE LÓGICA DE NEGOCIO Y CONSULTAS DE PRODUCTOS
-# ==============================================================================
+import os
+from werkzeug.utils import secure_filename
 
-import psycopg2
-from psycopg2.extras import RealDictCursor
-from database import obtener_conexion
+from services.imagenes_service import es_imagen_valida, extension_permitida
+from services.products_repository import (
+    obtener_productos_filtrados,
+    obtener_productos_con_categoria,
+    obtener_producto_por_id,
+    crear_producto,
+    eliminar_producto_por_id,
+    modificar_producto_por_id
+
+)
+
+def listar_productos (categoria_id=None, limit=None):
+    if limit is not None and limit <= 0:
+        raise ValueError("El limite debe ser mayor a 0")
+    if categoria_id is not None and categoria_id <= 0:
+        raise ValueError("El ID no es válido")
+    return obtener_productos_filtrados(categoria_id, limit)
 
 
-def obtener_todos_los_productos():
-    """Consulta todos los productos registrados (para catálogo general)."""
-    conexion = obtener_conexion()
+def actualizar_producto_servicio(id_producto, datos, imagen, upload_folder):
+    if id_producto <=0:
+        raise ValueError("El ID del producto no es válido")
+
+    nombre = datos.get("nombre")
+    if not nombre or not str(nombre).strip():
+        raise ValueError("El nombre del producto no es válido")
+    nombre = str(nombre).strip()
+    
     try:
-        cursor = conexion.cursor(cursor_factory=RealDictCursor)
-        cursor.execute("SELECT * FROM producto")
-        productos = cursor.fetchall()
-        cursor.close()
-        return productos
-    finally:
-        conexion.close()
-
-
-def obtener_productos_con_categoria():
-    """Consulta la lista de productos unida a su categoría (para panel admin)."""
-    conexion = obtener_conexion()
-    try:
-        cursor = conexion.cursor(cursor_factory=RealDictCursor)
-        cursor.execute("""
-            SELECT p.id_producto, p.nombre, p.precio, p.stock, p.imagen, p.descripcion,
-                   p.categoria_id_categoria, c.nombre_categoria
-            FROM producto p
-            INNER JOIN categoria c ON p.categoria_id_categoria = c.id_categoria
-        """)
-        productos = cursor.fetchall()
-        cursor.close()
-        return productos
-    finally:
-        conexion.close()
-
-def obtener_producto_por_id(id_producto):
-    conexion = obtener_conexion()
-    try:
-        cursor = conexion.cursor(cursor_factory=RealDictCursor) 
-        cursor.execute(
-            "SELECT id_producto, nombre, precio, stock, imagen, descripcion, categoria_id_categoria FROM producto WHERE id_producto = %s", 
-            (id_producto,)  # 👈 La coma al final es obligatoria para formar la tupla
-        )
-        producto = cursor.fetchone()
-        cursor.close()
-        return producto
-    finally:
-        conexion.close()
+        if any(isinstance(datos.get(k), bool)for k in ("precio", "stock", "categoria_id")):
+            raise ValueError()
         
-        
+        precio = float(datos["precio"])
+        stock = int(datos["stock"])
+        categoria_id = int(datos["categoria_id"])
 
+        if precio < 0 or stock <0 or categoria_id <= 0:
+            raise ValueError("Precio o Stock inválido")
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("Precio, stock o categoria inválidos")
 
-def crear_producto(nombre, precio, stock, nombre_imagen, categoria, descripcion):
-    """Inserta un nuevo producto en la base de datos."""
-    conexion = obtener_conexion()
+    producto_actual = obtener_producto_por_id(id_producto)
+    if not producto_actual:
+        raise LookupError("El producto no existe")
+
+    nombre_imagen = producto_actual.get("imagen")
+
+    if imagen and imagen.filename !="":
+        if not extension_permitida(imagen.filename) or not es_imagen_valida(imagen):
+            raise ValueError("El archivo no es una imagen valida")
+
+        nombre_nuevo = secure_filename(imagen.filename)
+        if nombre_nuevo == "":
+            raise ValueError("Nombre del archivo no válido")
+
+        imagen.save(os.path.join(upload_folder, nombre_nuevo))
+        nombre_imagen = nombre_nuevo
+
+    modificar_producto_por_id(
+        nombre,
+        precio,
+        stock,
+        nombre_imagen,
+        categoria_id,
+        (datos.get("descripcion",) or "").strip(),
+        id_producto
+    )
+
+def agregar_producto_servicio(datos, imagen, upload_folder):
+    if not datos.get("nombre") or not datos["nombre"].strip():
+        raise ValueError("El nombre del producto es obligatorio")
     try:
-        cursor = conexion.cursor()
-        cursor.execute(
-            """INSERT INTO producto (nombre, precio, stock, imagen, categoria_id_categoria, descripcion)
-               VALUES (%s, %s, %s, %s, %s, %s)""",
-            (nombre, precio, stock, nombre_imagen, categoria, descripcion)
-        )
-        conexion.commit()
-        cursor.close()
-    except Exception as err:
-        conexion.rollback()
-        raise err
-    finally:
-        conexion.close()
+        precio = float(datos["precio"])
+        stock = int(datos["stock"])
+        categoria_id = int(datos.get("categoria_id"))
+        if precio < 0 or stock < 0 or categoria_id <= 0:
+            raise ValueError("Precio, stock o categoria inválidos")
+    except(TypeError, ValueError):
+        raise ValueError("Precio, stock o categoria inválidos")
 
+    nombre_imagen = "default.png"
+    if imagen and imagen.filename != "":
+        if not extension_permitida(imagen.filename) or not es_imagen_valida(imagen):
+            raise ValueError("El archivo no es una imagen válida")
+        nombre_nuevo = secure_filename(imagen.filename)
+        if nombre_nuevo =="":
+            raise ValueError("El nombre del archivo no es válido")
+        imagen.save(os.path.join(upload_folder, nombre_nuevo))
+        nombre_imagen = nombre_nuevo
 
-def eliminar_producto_por_id(id_producto):
-    """Elimina un producto mediante su ID."""
-    conexion = obtener_conexion()
-    try:
-        cursor = conexion.cursor()
-        cursor.execute("DELETE FROM producto WHERE id_producto = %s", 
-                       (id_producto,)
-                       )
-        conexion.commit()
-        cursor.close()
-    except Exception as err:
-        conexion.rollback()
-        raise err
-    finally:
-        conexion.close()
+    crear_producto(
+        datos["nombre"].strip(),
+        precio,
+        stock,
+        nombre_imagen,
+        categoria_id,
+        (datos.get("descripcion") or ""). strip()
+    )
 
+def eliminar_producto_por_id_servicio(id_producto):
+    if id_producto <= 0:
+        raise ValueError ("El ID del producto no es valido")
 
-def modificar_producto_por_id(nombre, precio, stock, imagen, categoria_id_categoria, descripcion, id_producto):
-    conexion = obtener_conexion()  
-    try:
-        cursor = conexion.cursor()  
-        cursor.execute(
-            """UPDATE producto 
-               SET nombre = %s, precio = %s, stock = %s, imagen = %s, categoria_id_categoria = %s, descripcion = %s 
-               WHERE id_producto = %s""",
-            (nombre, precio, stock, imagen, categoria_id_categoria, descripcion, id_producto)
-        )
-        conexion.commit()
-        cursor.close()
-    except Exception as err:
-        conexion.rollback()
-        raise err
-    finally:
-        conexion.close()
+    producto = obtener_producto_por_id(id_producto)
+    if not producto:
+        raise LookupError("El producto no existe")
+    
+    return eliminar_producto_por_id(id_producto)
+
+def obtener_productos_con_categoria_servicio():
+    return obtener_productos_con_categoria()
+    

@@ -25,6 +25,6 @@ def set_cookie_token(response, token):
         httponly=True, #Impide acceso a la cookie mediante JavaScript en el navegador
         secure=ES_PRODUCCION, # Exige HTTPS en producción
         samesite="None" if ES_PRODUCCION else "Lax", # Permite cookies cross-site en prod
-        max_age=86400 # Duración de 24 horas en segundos.
+        max_age=900 # Duración 15 minutos
     )
     return response

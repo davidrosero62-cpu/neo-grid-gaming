@@ -30,6 +30,10 @@ def login():
 
     """Ruta para iniciar sesión y generar el token JWT """
     data = request.json
+
+    if not data or not isinstance(data, dict):
+        return jsonify({"error": "No se recibieron datos válidos en formato JSON"}), 400
+
     correo = data.get("correo")
     password = data.get("password")
 
@@ -46,11 +50,11 @@ def login():
 
         # Validación de la contraseña encriptada
         if usuario and check_password_hash(usuario["password"], password):
-            # Generación de token JWT válido por 24 horas
+            # Generación de token JWT válido por 15 minutos
             token = jwt.encode({
                 'idusuario': usuario['idusuario'],
                 'rol': usuario['rol'],
-                'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=24)
+                'exp': datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=15)
             }, os.environ.get('SECRET_KEY'), algorithm='HS256')
 
             response = jsonify({
@@ -141,7 +145,7 @@ def register():
 def obtener_usuario_actual():
     """
     Ruta para verificar la validez de la sesión actual leyendo la cookie HttpOnly.
-    Retorna los datos del usaurio si el token es válido o 401 si no hay sesión.
+    Retorna los datos del usuario si el token es válido o 401 si no hay sesión.
     """
     usuario = obtener_usuario_desde_token()
     if not usuario:
