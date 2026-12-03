@@ -92,6 +92,11 @@ export async function obtener_usuario_actual() {
     method: "GET",
     credentials: "include"
   });
+
+  if(response.status === 401){
+    return {autenticado: false, rol:null};
+  }
+  
   return manejarRespuesta(response);
   
 }

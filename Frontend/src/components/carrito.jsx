@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate, } from "react-router-dom";
 import { actualizarCantidadCarrito, eliminarItemCarrito, vaciarCarrito, API_URL, obtenerCarrito } from "../../services/api";
 import "../Carrito.css";
@@ -20,7 +20,7 @@ function Carrito() {
     const [cargando, setCargando] = useState(true);
     const [procesandoId, setProcesandoId] = useState(null);
 
-    const cargarCarrito = async () => {
+    const cargarCarrito = useCallback (async () => {
         try {
             const data = await obtenerCarrito();
             setCarrito(data);
@@ -35,11 +35,11 @@ function Carrito() {
         } finally {
             setCargando(false)
         }
-    };
+    }, [navigate]);
 
     useEffect(() => {
-        cargarCarrito()
-    }, []);
+        cargarCarrito();
+    }, [cargarCarrito]);
 
     const handleCambiarCantidad = async (id_carrito, nuevaCantidad) => {
         if (nuevaCantidad < 1) {
